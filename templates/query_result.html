@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Query Result</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='main.css') }}">
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>Query Result</h1>
+            <a href="{{ url_for('dashboard') }}" class="btn btn-secondary">Back to Dashboard</a>
+        </header>
+        <main>
+            <section class="query-section">
+                <h2>Executed Query</h2>
+                <pre>{{ query }}</pre>
+            </section>
+
+            <section class="results-section">
+                <h2>Results</h2>
+                {% if results %}
+                    <table class="data-table">
+                        <thead>
+                            <tr>
+                                {% for col in column_names %}
+                                    <th>{{ col }}</th>
+                                {% endfor %}
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for row in results %}
+                                <tr>
+                                    {% for cell in row %}
+                                        <td>{{ cell }}</td>
+                                    {% endfor %}
+                                </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                {% else %}
+                    <p>No results returned.</p>
+                {% endif %}
+            </section>
+        </main>
+    </div>
+</body>
+</html>

@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Table: {{ table_name }}</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='main.css') }}">
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>Table: {{ table_name }} ({{ current_db }})</h1>
+            <div class="header-controls">
+                <a href="{{ url_for('dashboard') }}" class="btn btn-secondary">Back to Dashboard</a>
+            </div>
+        </header>
+        <main>
+            <section class="table-info">
+                <h2>Columns</h2>
+                <table class="info-table">
+                    <thead>
+                        <tr>
+                            <th>Column ID</th>
+                            <th>Name</th>
+                            <th>Type</th>
+                            <th>Not Null</th>
+                            <th>Default Value</th>
+                            <th>Primary Key</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for col in columns %}
+                            <tr>
+                                <td>{{ col[0] }}</td>
+                                <td>{{ col[1] }}</td>
+                                <td>{{ col[2] }}</td>
+                                <td>{{ col[3] }}</td>
+                                <td>{{ col[4] }}</td>
+                                <td>{{ col[5] }}</td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </section>
+
+            <section class="table-data">
+                <h2>Data</h2>
+                <table class="data-table">
+                    <thead>
+                        <tr>
+                            <th>Row ID</th>
+                            {% for col in columns %}
+                                <th>{{ col[1] }}</th>
+                            {% endfor %}
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for row in data %}
+                            <tr>
+                                <td>{{ row[0] }}</td>
+                                {% for cell in row[1:] %}
+                                    <td>{{ cell }}</td>
+                                {% endfor %}
+                                <td>
+                                    <a href="{{ url_for('edit_row', table_name=table_name, row_id=row[0]) }}" class="btn btn-secondary btn-small">Edit</a>
+                                    <a href="{{ url_for('delete_row', table_name=table_name, row_id=row[0]) }}" class="btn btn-danger btn-small" onclick="return confirm('Are you sure?')">Delete</a>
+                                </td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </section>
+
+                <section class="insert-data-section">
+                    <h2>Insert Data</h2>
+                    <form method="POST" action="{{ url_for('insert_data', table_name=table_name) }}">
+                        {% for col in columns %}
+                            <div class="form-group">
+                                <label for="col_{{ col[1] }}">{{ col[1] }} ({{ col[2] }})</label>
+                                {% if col[2] == 'INTEGER' %}
+                                    <input type="number" name="data[]" id="col_{{ col[1] }}" class="form-control">
+                                {% elif col[2] == 'REAL' %}
+                                    <input type="number" step="0.01" name="data[]" id="col_{{ col[1] }}" class="form-control">
+                                {% elif col[2] == 'TEXT' %}
+                                    <input type="text" name="data[]" id="col_{{ col[1] }}" class="form-control">
+                                {% else %}
+                                    <input type="text" name="data[]" id="col_{{ col[1] }}" class="form-control">
+                                {% endif %}
+                            </div>
+                        {% endfor %}
+                        <button type="submit" class="btn btn-primary">Insert Row</button>
+                    </form>
+                </section>
+        </main>
+    </div>
+</body>
+</html>

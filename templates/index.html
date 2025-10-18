@@ -1,19 +1,221 @@
+<!DOCTYPE html>
+<html lang="en">
 <head>
-    <title>{{ title }}</title>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>DB Manager</title>
     <link rel="stylesheet" href="{{ url_for('static', filename='main.css') }}">
+    <script>
+        document.addEventListener('DOMContentLoaded', function() {
+            const addColumnBtn = document.getElementById('add-column');
+            const columnsContainer = document.getElementById('columns-container');
 
+            addColumnBtn.addEventListener('click', function() {
+                const columnRow = document.createElement('div');
+                columnRow.className = 'column-row';
+                columnRow.innerHTML = `
+                    <div class="form-group">
+                        <label>Column Name</label>
+                        <input type="text" name="column_name[]" class="form-control" required>
+                    </div>
+                    <div class="form-group">
+                        <label>Data Type</label>
+                        <select name="column_type[]" class="form-control" required>
+                            <option value="INTEGER">Integer</option>
+                            <option value="TEXT">Text</option>
+                            <option value="REAL">Real</option>
+                            <option value="BLOB">Blob</option>
+                            <option value="NUMERIC">Numeric</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>Constraints</label>
+                        <div class="checkbox-group">
+                            <label><input type="checkbox" name="primary_key[]" value="1"> Primary Key</label>
+                            <label><input type="checkbox" name="not_null[]" value="1"> Not Null</label>
+                            <label><input type="checkbox" name="unique[]" value="1"> Unique</label>
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label>Default Value</label>
+                        <input type="text" name="default[]" class="form-control">
+                    </div>
+                    <button type="button" class="btn btn-secondary remove-column">Remove</button>
+                `;
+                columnsContainer.appendChild(columnRow);
+            });
+
+            columnsContainer.addEventListener('click', function(e) {
+                if (e.target.classList.contains('remove-column')) {
+                    e.target.closest('.column-row').remove();
+                }
+            });
+
+            // Query Builder JavaScript
+            const tableCheckboxes = document.querySelectorAll('input[name="selected_tables"]');
+            const columnsSelection = document.getElementById('columns-selection');
+            const columnsContainerQB = document.getElementById('qb-columns-container');
+
+            tableCheckboxes.forEach(checkbox => {
+                checkbox.addEventListener('change', function() {
+                    const selectedTables = Array.from(tableCheckboxes).filter(cb => cb.checked).map(cb => cb.value);
+                    if (selectedTables.length > 0) {
+                        columnsSelection.style.display = 'block';
+                        columnsContainerQB.innerHTML = '';
+                        selectedTables.forEach(table => {
+                            const tableDiv = document.createElement('div');
+                            tableDiv.innerHTML = `<h4>${table}</h4><div class="checkbox-group" id="columns-${table}"></div>`;
+                            columnsContainerQB.appendChild(tableDiv);
+                            // Fetch columns from server
+                            fetch('/get_columns/' + table)
+                                .then(response => response.json())
+                                .then(columns => {
+                                    const columnsDiv = document.getElementById(`columns-${table}`);
+                                    columns.forEach(col => {
+                                        const label = document.createElement('label');
+                                        label.innerHTML = `<input type="checkbox" name="selected_columns" value="${table}.${col}"> ${col}`;
+                                        columnsDiv.appendChild(label);
+                                    });
+                                })
+                                .catch(error => console.error('Error fetching columns:', error));
+                        });
+                    } else {
+                        columnsSelection.style.display = 'none';
+                    }
+                });
+            });
+        });
+    </script>
+</head>
 <body>
-    <div class="App">
-        <header class="App-header">
-            <img src="{{ url_for('static', filename='Octocat.png') }}" class="App-logo" alt="logo" />
-            <p>
-                GitHub Codespaces <span class="heart">♥️</span> Flask
-            </p>
-            <p class="small">
-                Edit <code>templates/index.html</code> and refresh to see your changes!
-            </p>
+    <div class="container">
+        <header>
+            <h1>Database Manager</h1>
+            <div class="header-controls">
+                <span>Current DB: {{ current_db }}</span>
+            </div>
         </header>
+        <div class="main-content">
+            <aside class="sidebar">
+                <section class="databases-section">
+                    <h3>Databases</h3>
+                    <ul class="db-list">
+                        {% for db in dbs %}
+                            <li class="{% if db == current_db %}active{% endif %}">
+                                <a href="{{ url_for('switch_database', db_name=db) }}">{{ db }}</a>
+                                {% if db != 'db_manager.db' %}
+                                    <a href="{{ url_for('drop_database', db_name=db) }}" class="delete-btn" onclick="return confirm('Are you sure?')">×</a>
+                                {% endif %}
+                            </li>
+                        {% endfor %}
+                    </ul>
+                    <form method="POST" action="{{ url_for('create_database') }}" class="inline-form">
+                        {{ db_form.hidden_tag() }}
+                        {{ db_form.db_name(class="form-control small") }}
+                        {{ db_form.submit(class="btn btn-primary small") }}
+                    </form>
+                </section>
+
+                <section class="tables-section">
+                    <h3>Tables</h3>
+                    <ul class="table-list">
+                        {% for table in tables %}
+                            <li>
+                                <a href="{{ url_for('view_table', table_name=table[0]) }}">{{ table[0] }}</a>
+                                <a href="{{ url_for('drop_table', table_name=table[0]) }}" class="delete-btn" onclick="return confirm('Are you sure?')">×</a>
+                            </li>
+                        {% endfor %}
+                    </ul>
+                </section>
+            </aside>
+            <main class="content">
+                {% with messages = get_flashed_messages(with_categories=true) %}
+                    {% if messages %}
+                        <div class="flash-messages">
+                            {% for category, message in messages %}
+                                <div class="flash {{ category }}">{{ message }}</div>
+                            {% endfor %}
+                        </div>
+                    {% endif %}
+                {% endwith %}
+
+                <section class="create-table-section">
+                    <h2>Create New Table</h2>
+                    <form id="table-form" method="POST" action="{{ url_for('create_table') }}">
+                        <div class="form-group">
+                            <label for="table_name">Table Name</label>
+                            <input type="text" id="table_name" name="table_name" class="form-control" required>
+                        </div>
+                        <div id="columns-container">
+                            <h3>Columns</h3>
+                            <div class="column-row">
+                                <div class="form-group">
+                                    <label>Column Name</label>
+                                    <input type="text" name="column_name[]" class="form-control" required>
+                                </div>
+                                <div class="form-group">
+                                    <label>Data Type</label>
+                                    <select name="column_type[]" class="form-control" required>
+                                        <option value="INTEGER">Integer</option>
+                                        <option value="TEXT">Text</option>
+                                        <option value="REAL">Real</option>
+                                        <option value="BLOB">Blob</option>
+                                        <option value="NUMERIC">Numeric</option>
+                                    </select>
+                                </div>
+                                <div class="form-group">
+                                    <label>Constraints</label>
+                                    <div class="checkbox-group">
+                                        <label><input type="checkbox" name="primary_key[]" value="1"> Primary Key</label>
+                                        <label><input type="checkbox" name="not_null[]" value="1"> Not Null</label>
+                                        <label><input type="checkbox" name="unique[]" value="1"> Unique</label>
+                                    </div>
+                                </div>
+                                <div class="form-group">
+                                    <label>Default Value</label>
+                                    <input type="text" name="default[]" class="form-control">
+                                </div>
+                                <button type="button" class="btn btn-secondary remove-column">Remove</button>
+                            </div>
+                        </div>
+                        <button type="button" id="add-column" class="btn btn-secondary">Add Column</button>
+                        <br><br>
+                        <button type="submit" class="btn btn-primary">Create Table</button>
+                    </form>
+                </section>
+
+                <section class="query-builder-section">
+                    <h2>SQL Query Builder</h2>
+                    <form id="query-builder-form" method="POST" action="{{ url_for('build_query') }}">
+                        <div class="form-group">
+                            <label>Select Tables:</label>
+                            <div class="checkbox-group">
+                                {% for table in tables %}
+                                    <label><input type="checkbox" name="selected_tables" value="{{ table[0] }}"> {{ table[0] }}</label>
+                                {% endfor %}
+                            </div>
+                        </div>
+                        <div id="columns-selection" style="display: none;">
+                            <h3>Select Columns:</h3>
+                            <div id="qb-columns-container"></div>
+                        </div>
+                        <button type="submit" class="btn btn-primary">Build and Execute Query</button>
+                    </form>
+                </section>
+
+                <section class="query-section">
+                    <h2>Execute SQL Query</h2>
+                    <form method="POST" action="{{ url_for('execute_query') }}">
+                        {{ query_form.hidden_tag() }}
+                        <div class="form-group">
+                            {{ query_form.query.label }}
+                            {{ query_form.query(class="form-control", rows=5) }}
+                        </div>
+                        {{ query_form.submit(class="btn btn-secondary") }}
+                    </form>
+                </section>
+            </main>
+        </div>
     </div>
 </body>
-
 </html>

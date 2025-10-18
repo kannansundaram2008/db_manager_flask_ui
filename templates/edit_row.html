@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Edit Row: {{ table_name }}</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='main.css') }}">
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>Edit Row in {{ table_name }} ({{ current_db }})</h1>
+            <div class="header-controls">
+                <a href="{{ url_for('view_table', table_name=table_name) }}" class="btn btn-secondary">Back to Table</a>
+            </div>
+        </header>
+        <main>
+            <section class="edit-row-section">
+                <h2>Edit Data</h2>
+                <form method="POST" action="{{ url_for('update_row', table_name=table_name, row_id=row_id) }}">
+                    {% for i in range(columns|length) %}
+                        {% set col = columns[i] %}
+                        {% set value = row[i+1] %}
+                        <div class="form-group">
+                            <label for="col_{{ col[1] }}">{{ col[1] }} ({{ col[2] }})</label>
+                            {% if col[2] == 'INTEGER' %}
+                                <input type="number" name="data[]" id="col_{{ col[1] }}" class="form-control" value="{{ value }}">
+                            {% elif col[2] == 'REAL' %}
+                                <input type="number" step="0.01" name="data[]" id="col_{{ col[1] }}" class="form-control" value="{{ value }}">
+                            {% elif col[2] == 'TEXT' %}
+                                <input type="text" name="data[]" id="col_{{ col[1] }}" class="form-control" value="{{ value }}">
+                            {% else %}
+                                <input type="text" name="data[]" id="col_{{ col[1] }}" class="form-control" value="{{ value }}">
+                            {% endif %}
+                        </div>
+                    {% endfor %}
+                    <button type="submit" class="btn btn-primary">Update Row</button>
+                </form>
+            </section>
+        </main>
+    </div>
+</body>
+</html>
